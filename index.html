@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Platform summary &amp; Content Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #f8fafc; color: #1e293b; font-family: system-ui, -apple-system, sans-serif; }
+    .legend-bar {
+      width: 64px;
+      height: 10px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, rgba(110, 146, 178, 0.08), rgba(110, 146, 178, 0.72));
+      border: 1px solid #cbd5e1;
+    }
+    .clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="antialiased p-4 sm:p-6">
+  <div id="dash-tooltip" class="hidden fixed z-50 max-w-sm px-3 py-2.5 rounded-lg bg-slate-900 text-white text-xs shadow-xl border border-slate-700 pointer-events-none leading-relaxed">
+    <div id="dash-tip-title" class="font-semibold text-teal-300 mb-1"></div>
+    <div id="dash-tip-body" class="text-slate-100 whitespace-pre-line"></div>
+  </div>
+  <div class="max-w-[1440px] mx-auto space-y-5">
+    <!-- Title -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+      <div>
+        <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-slate-900">Platform summary</h1>
+        <p id="subtitle" class="text-xs text-slate-600">
+          Accounts grouped by person or brand. Darker cells mean more.
+        </p>
+      </div>
+      <div id="filter-bar" class="flex items-center gap-2 text-xs overflow-x-auto whitespace-nowrap">
+        <button data-plat="all" class="plat-btn px-2.5 py-1 rounded border border-slate-300 bg-teal-800 text-white font-medium">All</button>
+        <button data-plat="youtube" class="plat-btn px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700">YouTube</button>
+        <button data-plat="linkedin" class="plat-btn px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700">LinkedIn</button>
+        <button data-plat="instagram" class="plat-btn px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700">Instagram</button>
+        <button data-plat="facebook" class="plat-btn px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700">Facebook</button>
+      </div>
+    </div>
+
+    <!-- Matrix Table -->
+    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+      <table class="w-full text-xs border-collapse min-w-[1220px]">
+        <thead>
+          <tr class="text-white text-left" style="background-color: #0e4f5c;">
+            <th class="py-1.5 px-2.5 font-semibold border-r border-white/20 min-w-[245px] w-[245px]">Account</th>
+            <th class="py-1.5 px-1.5 font-semibold text-center border-r border-white/20 w-[62px]">Followers</th>
+            <th class="py-1.5 px-1.5 font-semibold text-center border-r border-white/20 w-[50px]">Posts</th>
+            <th class="py-1.5 px-1.5 font-semibold text-center border-r border-white/20 w-[60px]">Views</th>
+            <th class="py-1.5 px-2.5 font-semibold border-r border-white/20 w-[165px]">What it is designed to post</th>
+            <th class="py-1.5 px-2 font-semibold text-center border-r border-white/20 w-[125px]">Runner</th>
+            <th class="py-1.5 px-2.5 font-semibold border-r border-white/20 w-[145px]">Automation cadence</th>
+            <th class="py-1.5 px-2.5 font-semibold border-r border-white/20 w-[145px]">Top post</th>
+            <th class="py-1.5 px-2.5 font-semibold border-r border-white/20 w-[155px]">Latest post</th>
+            <th class="py-1.5 px-2.5 font-semibold border-r border-white/20 w-[135px]">Momentum</th>
+            <th id="hdr-d0" class="py-1.5 px-1.5 font-semibold text-center border-r border-white/20 w-[52px]">Today</th>
+            <th id="hdr-d1" class="py-1.5 px-1.5 font-semibold text-center border-r border-white/20 w-[52px]">-1d</th>
+            <th id="hdr-d2" class="py-1.5 px-1.5 font-semibold text-center w-[52px]">-2d</th>
+          </tr>
+        </thead>
+        <tbody id="matrix-body" class="divide-y divide-slate-200"></tbody>
+      </table>
+    </div>
+
+    <!-- Legend -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <span>Fewer</span>
+        <div class="legend-bar"></div>
+        <span>More</span>
+      </div>
+      <div>
+        Sources: YouTube Data API v3 (4 channels) &bull; Meta Graph API v21 (2 IG + 2 FB Pages) &bull; Zapier LinkedIn workflows
+      </div>
+    </div>
+
+    <!-- Channel-Wise Analytics -->
+    <section class="pt-3 space-y-4 border-t border-slate-200">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-1">
+        <div>
+          <h2 class="text-base font-semibold tracking-tight text-slate-900">Channel-Wise Analytics</h2>
+          <p class="text-xs text-slate-500">What worked, what didn't, and next suggested actions across all 4 brands (9 accounts)</p>
+        </div>
+        <span id="updated-badge" class="text-xs text-slate-500"></span>
+      </div>
+
+      <div id="analytics-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs"></div>
+
+      <!-- Top 3 Across Platforms -->
+      <div class="p-4 rounded-xl bg-white border border-slate-200 space-y-3 shadow-sm">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Top 3 Content Across Platforms</h3>
+          <span class="text-[11px] text-slate-500">Ranked by views (YouTube) &amp; likes (Instagram)</span>
+        </div>
+        <div id="top3-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+      </div>
+
+      <!-- Total Reach & Automation Health Check -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+        <div class="p-4 rounded-xl bg-white border border-slate-200 space-y-3 shadow-sm">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Total Reach Summary</h3>
+          <div id="totals-grid" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+        <div class="lg:col-span-2 p-4 rounded-xl bg-white border border-slate-200 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Automation Health Check</h3>
+            <span class="text-[11px] text-slate-500">Live API &amp; config diagnostics</span>
+          </div>
+          <div id="health-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /* DATA_START */
+    const DASHBOARD_DATA = {"updated_at": "2026-12-08T21:56:40+05:30", "updated_label": "8 Dec 2026, 21:56 IST", "day_labels": ["8 Dec", "7 Dec", "6 Dec"], "groups": [{"group": "Ankit Kumar Jha (Tech, Cyber & GRC)", "rows": [{"id": "yt_tech", "plat": "youtube", "badge": "YOUTUBE", "color": "#e62117", "name": "Between the Lines with Ankit", "followers": 151, "followersDisplay": "151", "posts": 131, "postsDisplay": "131", "views": 48180, "viewsDisplay": "48,180", "what_we_post": "Breaking Cybersecurity, AI, Big Tech & zero-day/breach news Shorts in English (35–50s 30fps animated V2 Shorts with kinetic captions & 1-sec pattern-interrupt hooks)", "top": "ARTEX Was Taken Down But 7,596 New Consoles Showed Up Anyway # (56 views)", "latest": "STOP Opening Emails! Microsoft Exchange Zero-Day (NO PATCH YET (8 Dec)", "runners": ["GH Actions", "Antigravity Local", "Channel Supervisor"], "cadence": "3x daily (11:00 AI Spark; 16:00 & 21:00 Cyber/AI IST) + 22:00 audit + Antigravity runs", "momentum": "131 total uploads · 7 today (8 Dec)", "d0": 7, "d1": 4, "d2": 5}, {"id": "li_ankit", "plat": "linkedin", "badge": "LINKEDIN", "color": "#0a66c2", "name": "Ankit Kumar Jha", "followers": 2600, "followersDisplay": "2,600*", "posts": 12, "postsDisplay": "12*", "views": null, "viewsDisplay": "—", "what_we_post": "Executive Cybersecurity, GRC, AI Governance & AI Guardrails thought-leadership posts in English (researched, verified & anti-AI filtered 2x daily via Zapier Cloud)", "top": "Latest draft 8 Dec 21:01 IST", "latest": "🚨 15 factories halted. Global networks offline. And AI attac (8 Dec)", "runners": ["Zapier Cloud"], "cadence": "2x daily (11:00 AM & 9:00 PM IST)", "momentum": "Zapier Cloud active · 12+ automated posts", "d0": 1, "d1": 2, "d2": 2}, {"id": "ig_cyber", "plat": "instagram", "badge": "INSTAGRAM", "color": "#d62976", "name": "Cyber Warrior India (@cyberwarriorindia007)", "followers": 10, "followersDisplay": "10", "posts": 80, "postsDisplay": "80", "views": null, "viewsDisplay": "—", "what_we_post": "Cybersecurity threat alerts, CVEs & AI security animated Reels in English (1080x1920 30fps V2 Reels pipeline, capped at 2/day)", "top": "Nvidia just missed an SEC deadline. Here's wh (5 likes)", "latest": "274 million email addresses. One food deliver (8 Dec)", "runners": ["Paused (GH)", "Cloudinary / Zapier"], "cadence": "dry_run: true · target 13:00 & 20:00 IST (2/day max)", "momentum": "80 total IG posts · 5 today (8 Dec)", "d0": 5, "d1": 7, "d2": 9}, {"id": "fb_cyber", "plat": "facebook", "badge": "FACEBOOK", "color": "#1877f2", "name": "Cyberwarriorindia007 (Page)", "followers": 0, "followersDisplay": "0", "posts": 0, "postsDisplay": "0", "views": null, "viewsDisplay": "—", "what_we_post": "Linked Meta Facebook Page for Cyber Warrior India — designed to mirror Cybersecurity & AI threat Reels cross-posted from Instagram", "top": "Linked Meta Page (ID 1417382108129134)", "latest": "Linked Meta Page (ID 1417382108129134)", "runners": ["Not automated"], "cadence": "Linked Meta Page (Ready for cross-post)", "momentum": "0 posts · Page ID 1417382108129134", "d0": 0, "d1": 0, "d2": 0}]}, {"group": "Simply Education India (Hindi AI & Tech)", "rows": [{"id": "yt_ai", "plat": "youtube", "badge": "YOUTUBE", "color": "#e62117", "name": "Simply Education India", "followers": 3, "followersDisplay": "3", "posts": 6, "postsDisplay": "6", "views": 0, "viewsDisplay": "0*", "what_we_post": "Hindi AI & Tech education (news, productivity tools, coding agents, prompt engineering & model showdowns across 35–45s Shorts + deep-dive tutorials)", "top": "AI से बनाओ Consistent Characters! 🎭 Leonardo AI Magic | Simply (8 views)", "latest": "AI से फालतू बातें बंद! 🛑 Get 10x Accuracy with JSON Prompting  (8 Dec)", "runners": ["GH Actions", "Win Scheduler (4)"], "cadence": "4x daily (08:30, 12:30, 16:30, 20:30 IST)", "momentum": "6 total uploads · 6 today (8 Dec)", "d0": 6, "d1": 0, "d2": 0}, {"id": "ig_edu", "plat": "instagram", "badge": "INSTAGRAM", "color": "#d62976", "name": "Simply Education India (@simplyeducationindia)", "followers": 0, "followersDisplay": "0", "posts": 1, "postsDisplay": "1", "views": null, "viewsDisplay": "—", "what_we_post": "Hindi AI tools, prompt tricks & daily productivity Reels (auto-crossposted via Cloudinary from ai-channel-automation)", "top": "Manual scheduling को कहें अलविदा! 🚀 Reclaim A (0 likes)", "latest": "Manual scheduling को कहें अलविदा! 🚀 Reclaim A (8 Dec)", "runners": ["GH Actions", "Win Scheduler (4)", "Cloudinary"], "cadence": "Auto-crossposts from ai_channel_publish.yml", "momentum": "1 total IG posts · 1 today (8 Dec)", "d0": 1, "d1": 0, "d2": 0}, {"id": "fb_edu", "plat": "facebook", "badge": "FACEBOOK", "color": "#1877f2", "name": "Simply Education India (Page)", "followers": 0, "followersDisplay": "0", "posts": 0, "postsDisplay": "0", "views": null, "viewsDisplay": "—", "what_we_post": "Linked Meta Facebook Page for Simply Education India — designed to mirror Hindi AI & Tech Reels cross-posted from Instagram", "top": "Linked Meta Page (ID 1506694219194170)", "latest": "Linked Meta Page (ID 1506694219194170)", "runners": ["Not automated"], "cadence": "Linked Meta Page (Ready for cross-post)", "momentum": "0 posts · Page ID 1506694219194170", "d0": 0, "d1": 0, "d2": 0}]}, {"group": "Simply Media India (Devotional & General)", "rows": [{"id": "yt_media", "plat": "youtube", "badge": "YOUTUBE", "color": "#e62117", "name": "Simply Media India", "followers": 12, "followersDisplay": "12", "posts": 54, "postsDisplay": "54", "views": 12115, "viewsDisplay": "12,115", "what_we_post": "Hindi devotional & spiritual videos aligned to daily Panchang (Morning Thought & Mantra, Afternoon Katha, Evening Aarti; earlier general/science Shorts)", "top": "The Closest Full Moon Since 2018 Is Coming! #Shorts (235 views)", "latest": "मंगलवारी अमावस्या की दिव्य संध्या: हनुमान जी की असीम कृपा और द (8 Dec)", "runners": ["GH Actions", "Channel Supervisor"], "cadence": "3x daily (06:00, 13:00, 18:30 IST) + 22:00 audit", "momentum": "54 total uploads · 7 today (8 Dec)", "d0": 7, "d1": 0, "d2": 2}]}, {"group": "Simply Kids Fun India (Baby Rhymes)", "rows": [{"id": "yt_baby", "plat": "youtube", "badge": "YOUTUBE", "color": "#e62117", "name": "Simply Kids Fun India", "followers": 5, "followersDisplay": "5", "posts": 23, "postsDisplay": "23", "views": 62, "viewsDisplay": "62", "what_we_post": "Kids & toddler edutainment: 2x English nursery rhyme Shorts, 1x Hindi good-habits video & 1x 5-min bedtime story daily", "top": "Rainbow Colors Song for Babies | Red Yellow Blue #Shorts (2 views)", "latest": "Twinkle Twinkle Little Star | Baby Sleepy Song #Shorts #Nurser (8 Dec)", "runners": ["GH Actions (3)", "Win Scheduler (Disabled)"], "cadence": "3 workflows: 10:00 & 16:00 EN Rhymes, 12:30 Hindi Habits, 20:00 5-min Story IST", "momentum": "23 total uploads · 1 today (8 Dec)", "d0": 1, "d1": 4, "d2": 4}]}], "recent_shorts": [{"title": "ARTEX Was Taken Down But 7,596 New Consoles Showed Up Anyway #", "views": 56, "date": "7 Dec"}, {"title": "The State of Cybersecurity in the Age of AI #Shorts", "views": 45, "date": "6 Dec"}, {"title": "Hackers Exploit 10 Veeam and OpenEMR Vulnerabilities in Active", "views": 34, "date": "6 Dec"}, {"title": "TeamViewer's Worst Nightmare Unlocked #Shorts", "views": 32, "date": "8 Dec"}, {"title": "Alibaba Cloud Got Caught Prompt-Injecting AI Agents With Reque", "views": 31, "date": "6 Dec"}, {"title": "Recap: Exchange 0-Day, iPhone Exploit Kits, AI-Powered Attacks", "views": 16, "date": "7 Dec"}, {"title": "Nvidia Just Missed an SEC Deadline. Here's Why #Shorts", "views": 15, "date": "6 Dec"}, {"title": "Polands PM Says NSO Group Had Full Access to Data Gathered Thr", "views": 12, "date": "7 Dec"}, {"title": "A.I. Found Cracks in Internet Encryption #Shorts", "views": 8, "date": "8 Dec"}, {"title": "Patchwork Hackers Target 123 Organizations in Espionage Campai", "views": 8, "date": "7 Dec"}, {"title": "How Hackers Exploded Zoom's Custom Video Codec #Shorts", "views": 4, "date": "8 Dec"}, {"title": "Allstate CEO's Shocking Tech Confession #Shorts", "views": 4, "date": "8 Dec"}, {"title": "STOP Opening Emails! Microsoft Exchange Zero-Day (NO PATCH YET", "views": 2, "date": "8 Dec"}, {"title": "STOP Opening Emails! Microsoft Exchange Zero-Day (NO PATCH YET", "views": 1, "date": "8 Dec"}, {"title": "274 Million Emails in the DoorDash Breach #Shorts", "views": 1, "date": "8 Dec"}], "top_3_by_platform": {"youtube": [{"title": "The Closest Full Moon Since 2018 Is Coming! #Shorts", "channel": "Simply Media India", "metric": 235, "metricLabel": "235 views", "date": "3 Dec"}, {"title": "Gaia's New Map: 23 Sleeping Black Holes Found #Shorts", "channel": "Simply Media India", "metric": 187, "metricLabel": "187 views", "date": "4 Dec"}, {"title": "India's Own GPS Is Back! NavIC Returns #Shorts", "channel": "Simply Media India", "metric": 168, "metricLabel": "168 views", "date": "4 Dec"}], "instagram": [{"title": "Nvidia just missed an SEC deadline. Here's why.  On Friday", "channel": "Cyber Warrior India", "metric": 5, "metricLabel": "5 likes", "date": "6 Dec"}, {"title": "🚨 Google Chrome to Distrust P-256 CA Keys in March 2027 Am", "channel": "Cyber Warrior India", "metric": 5, "metricLabel": "5 likes", "date": "5 Dec"}, {"title": "🚨 Mistral Vibe: The coding agent for chonky codebases  Tre", "channel": "Cyber Warrior India", "metric": 4, "metricLabel": "4 likes", "date": "6 Dec"}], "linkedin": [{"title": "🚨 15 factories halted. Global networks offline. And AI attac", "channel": "Ankit Kumar Jha", "metricLabel": "Latest draft (API hides views)", "date": "8 Dec"}]}, "totals": {"accounts": 9, "views": 60357, "followers": 2781, "posts": 307, "today": 28}, "health_checks": [{"label": "YouTube Data API v3 (4 channels)", "status": "ok", "detail": "4/4 channels synced live"}, {"label": "Meta Graph API v21 (2 IG + 2 FB)", "status": "ok", "detail": "2 IG accounts & 2 FB Pages synced live"}, {"label": "Cyber Warrior IG Local .env", "status": "warn", "detail": "Missing IG_ACCESS_TOKEN in instagram-reels-automation/.env (GH schedule paused)"}, {"label": "Facebook Pages Cross-Posting", "status": "warn", "detail": "Both linked FB Pages have 0 automated posts yet"}, {"label": "Zapier LinkedIn Workflows", "status": "ok", "detail": "2x daily (11:00 AM & 9:00 PM IST) active in Zapier Cloud"}, {"label": "Simply Kids Rhyme Rotation", "status": "warn", "detail": "Latest upload is still Twinkle Twinkle — verify workflow history & API keys"}]};
+    /* DATA_END */
+
+    function heatStyle(val, max) {
+      if (!val) return "";
+      const ratio = Math.min(1, Math.max(0.15, val / max));
+      const alpha = (0.12 + ratio * 0.50).toFixed(2);
+      return `background-color: rgba(110, 146, 178, ${alpha});`;
+    }
+
+    let activePlat = "all";
+
+    function renderAll() {
+      const data = DASHBOARD_DATA;
+      const groups = data.groups || [];
+      const labels = data.day_labels || ["Today", "-1d", "-2d"];
+
+      document.getElementById("subtitle").textContent =
+        `Accounts grouped by person or brand. Darker cells mean more. Snapshot: ${data.updated_label || data.updated_at || "—"} (0 AI tokens to view).`;
+      document.getElementById("updated-badge").textContent = `Updated ${data.updated_label || data.updated_at || ""}`;
+
+      for (let i = 0; i < 3; i++) {
+        const el = document.getElementById(`hdr-d${i}`);
+        if (el && labels[i]) el.textContent = labels[i];
+      }
+
+      const allRows = groups.flatMap(g => g.rows);
+      const counts = { all: allRows.length, youtube: 0, linkedin: 0, instagram: 0, facebook: 0 };
+      allRows.forEach(r => { if (counts[r.plat] !== undefined) counts[r.plat]++; });
+
+      document.querySelectorAll(".plat-btn").forEach(b => {
+        const p = b.dataset.plat;
+        const name = p === "all" ? "All" : p === "youtube" ? "YouTube" : p === "linkedin" ? "LinkedIn" : p === "instagram" ? "Instagram" : "Facebook";
+        b.textContent = `${name} (${counts[p] || 0})`;
+      });
+
+      const maxFollowers = Math.max(...allRows.map(r => r.followers || 0), 1);
+      const maxPosts = Math.max(...allRows.map(r => r.posts || 0), 1);
+      const maxViews = Math.max(...allRows.map(r => r.views || 0), 1);
+      const maxDay = Math.max(...allRows.flatMap(r => [r.d0 || 0, r.d1 || 0, r.d2 || 0]), 1);
+
+      const fmtK = (num, disp) => {
+        if (num === null || num === undefined) return disp || "—";
+        const star = String(disp || "").endsWith("*") ? "*" : "";
+        if (num >= 1000) {
+          const k = (num / 1000).toFixed(1).replace(/\.0$/, "");
+          return `${k}K${star}`;
+        }
+        return disp ?? String(num);
+      };
+
+      const tbody = document.getElementById("matrix-body");
+      let html = "";
+
+      for (const grp of groups) {
+        const matched = grp.rows.filter(r => activePlat === "all" || r.plat === activePlat);
+        if (!matched.length) continue;
+
+        const grpMatch = grp.group.match(/^(.*?)\s*(\(.*\))$/);
+        const grpTitle = grpMatch ? grpMatch[1] : grp.group;
+        const grpTag = grpMatch ? grpMatch[2].slice(1, -1) : "";
+
+        html += `
+          <tr class="bg-[#eaf3f6] border-y border-[#bdd6de]">
+            <td colspan="13" class="py-2 px-3 border-l-4 border-l-[#0e4f5c]">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-bold text-[#0f3d47] text-[13px] tracking-tight">${grpTitle}</span>
+                  ${grpTag ? `<span class="px-2 py-0.5 rounded-full bg-white border border-[#bdd6de] text-[#0e4f5c] text-[10px] font-semibold">${grpTag}</span>` : ""}
+                </div>
+                <span class="text-[10px] font-semibold text-[#2a5c66]">${matched.length} ${matched.length === 1 ? "account" : "accounts"}</span>
+              </div>
+            </td>
+          </tr>
+        `;
+
+        for (const r of matched) {
+          const iconChip = r.plat === "linkedin"
+            ? `<span class="inline-flex items-center justify-center w-4 h-4 rounded-[2px] text-[10px] font-bold text-white shrink-0" style="background:#0a66c2">in</span>`
+            : r.plat === "facebook"
+            ? `<span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold text-white shrink-0" style="background:#1877f2">f</span>`
+            : r.plat === "youtube"
+            ? `<span class="inline-flex items-center justify-center w-4 h-3 rounded-[3px] text-[8px] font-bold text-white shrink-0" style="background:#e62117">▶</span>`
+            : `<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" aria-hidden="true"><defs><linearGradient id="igGradRow" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#f09433"/><stop offset="50%" stop-color="#dc2743"/><stop offset="100%" stop-color="#bc1888"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="5.5" fill="url(#igGradRow)"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="17.3" cy="6.7" r="1.2" fill="#fff"/></svg>`;
+
+          const runnersList = Array.isArray(r.runners) ? r.runners : [r.runner || "—"];
+          const esc = s => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const designText = r.what_we_post || r.top || "—";
+          const runnerDetail = `${runnersList.join(" · ")}\nSchedule: ${r.cadence || "—"}`;
+          const primaryRun = runnersList[0] || "—";
+          const extraRunCount = runnersList.length - 1;
+          const primaryCls = primaryRun.includes("Paused") ? "bg-amber-100 text-amber-800"
+            : primaryRun.includes("Not") || primaryRun.includes("Disabled") ? "bg-slate-100 text-slate-600"
+            : primaryRun.includes("Win") || primaryRun.includes("Antigravity") ? "bg-sky-100 text-sky-800"
+            : "bg-emerald-100 text-emerald-800";
+
+          const fDisp = fmtK(r.followers, r.followersDisplay);
+          const pDisp = fmtK(r.posts, r.postsDisplay);
+          const vDisp = fmtK(r.views, r.viewsDisplay);
+
+          html += `
+            <tr class="hover:bg-slate-50/70 align-middle">
+              <td class="py-1 px-2.5 border-r border-slate-200 min-w-[245px] w-[245px] tip-cell cursor-help" data-tip-title="${esc(r.name)} (${esc(r.badge)})" data-tip-body="${esc(designText)}">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${iconChip}
+                  <span class="font-semibold text-slate-900 whitespace-nowrap">${r.name.replace(/(\s*\([^)]+\))$/, '<span class="font-normal text-slate-600">$1</span>')}</span>
+                </div>
+              </td>
+              <td class="py-1 px-1.5 text-center tabular-nums border-r border-slate-200 whitespace-nowrap tip-cell cursor-help" style="${heatStyle(r.followers, maxFollowers)}" data-tip-title="Followers · ${esc(r.name)}" data-tip-body="${esc(r.followersDisplay)}">${fDisp}</td>
+              <td class="py-1 px-1.5 text-center tabular-nums border-r border-slate-200 whitespace-nowrap tip-cell cursor-help" style="${heatStyle(r.posts, maxPosts)}" data-tip-title="Posts · ${esc(r.name)}" data-tip-body="${esc(r.postsDisplay)}">${pDisp}</td>
+              <td class="py-1 px-1.5 text-center tabular-nums border-r border-slate-200 whitespace-nowrap tip-cell cursor-help" style="${heatStyle(r.views, maxViews)}" data-tip-title="Views · ${esc(r.name)}" data-tip-body="${esc(r.viewsDisplay)}">${vDisp}</td>
+              <td class="py-1 px-2.5 border-r border-slate-200 text-slate-700 max-w-[175px] truncate tip-cell cursor-help" data-tip-title="What it is designed to post · ${esc(r.name)}" data-tip-body="${esc(designText)}">${designText}</td>
+              <td class="py-1 px-2 border-r border-slate-200 whitespace-nowrap text-center tip-cell cursor-help" data-tip-title="Runners · ${esc(r.name)}" data-tip-body="${esc(runnerDetail)}">
+                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${primaryCls}">${primaryRun}</span>${extraRunCount > 0 ? `<span class="ml-1 inline-block px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">+${extraRunCount}</span>` : ""}
+              </td>
+              <td class="py-1 px-2.5 border-r border-slate-200 text-slate-700 max-w-[145px] truncate tip-cell cursor-help" data-tip-title="Automation cadence · ${esc(r.name)}" data-tip-body="${esc(r.cadence)}">${r.cadence}</td>
+              <td class="py-1 px-2.5 border-r border-slate-200 text-slate-700 max-w-[145px] truncate tip-cell cursor-help" data-tip-title="Top post · ${esc(r.name)}" data-tip-body="${esc(r.top)}">${r.top}</td>
+              <td class="py-1 px-2.5 border-r border-slate-200 text-slate-700 max-w-[155px] truncate tip-cell cursor-help" data-tip-title="Latest post · ${esc(r.name)}" data-tip-body="${esc(r.latest || r.top)}">${r.latest || r.top}</td>
+              <td class="py-1 px-2.5 border-r border-slate-200 text-slate-700 max-w-[135px] truncate tip-cell cursor-help" data-tip-title="Momentum · ${esc(r.name)}" data-tip-body="${esc(r.momentum)}">${r.momentum}</td>
+              <td class="py-1 px-1.5 text-center tabular-nums border-r border-slate-200 whitespace-nowrap" style="${heatStyle(r.d0, maxDay)}">${r.d0 ?? 0}</td>
+              <td class="py-1 px-1.5 text-center tabular-nums border-r border-slate-200 whitespace-nowrap" style="${heatStyle(r.d1, maxDay)}">${r.d1 ?? 0}</td>
+              <td class="py-1 px-1.5 text-center tabular-nums whitespace-nowrap" style="${heatStyle(r.d2, maxDay)}">${r.d2 ?? 0}</td>
+            </tr>
+          `;
+        }
+      }
+      tbody.innerHTML = html;
+
+      // Render dynamic brand summary cards
+      const findRow = id => allRows.find(r => r.id === id) || {};
+      const btl = findRow("yt_tech");
+      const aiYt = findRow("yt_ai");
+      const aiIg = findRow("ig_edu");
+      const aiFb = findRow("fb_edu");
+      const media = findRow("yt_media");
+      const baby = findRow("yt_baby");
+      const li = findRow("li_ankit");
+      const igCyber = findRow("ig_cyber");
+      const fbCyber = findRow("fb_cyber");
+
+      const cards = [
+        {
+          border: "#e62117",
+          title: "Between the Lines with Ankit",
+          pill: `${btl.viewsDisplay || "0"} views · ${btl.followersDisplay || "0"} subs`,
+          worked: `Single-story Cyber/AI hooks (${btl.top || "—"}).`,
+          didnt: "Watch for duplicate uploads & narrow alerts.",
+          next: "Enforce title dedup before upload; stick to 1 punchy Big Tech/AI threat hook per Short."
+        },
+        {
+          border: "#0ea5e9",
+          title: "Simply Education India (YT + IG + FB)",
+          pill: `${aiYt.postsDisplay || 0} YT · ${aiIg.postsDisplay || 0} IG · ${aiFb.postsDisplay || 0} FB`,
+          worked: `Hindi AI automation live on YouTube (${aiYt.d0 || 0} today) & ${aiIg.name || "@simplyeducationindia"}.`,
+          didnt: `Linked Facebook Page (${aiFb.posts || 0} posts) is not cross-posting yet.`,
+          next: "Enable FB Page cross-posting in ai_auto_publish.py and let the 4x daily cron run."
+        },
+        {
+          border: "#f59e0b",
+          title: "Simply Media India (Devotional)",
+          pill: `${media.viewsDisplay || "0"} views · ${media.followersDisplay || "0"} subs`,
+          worked: `${media.postsDisplay || 0} total videos with strong baseline reach (${media.d0 || 0} uploaded today).`,
+          didnt: "Gaps between manual bursts vs. steady 3x/day cron.",
+          next: "Keep devotional_publish.yml at 3x daily (6:00, 13:00, 18:30 IST)."
+        },
+        {
+          border: "#e62117",
+          title: "Simply Kids Fun India",
+          pill: `${baby.viewsDisplay || "0"} views · ${baby.followersDisplay || "0"} subs`,
+          worked: `Consistent daily cadence (${baby.postsDisplay || 0} total uploads; ${baby.d0 || 0} today).`,
+          didnt: "Repeated Twinkle Twinkle uploads due to unpushed history.",
+          next: "Push updated workflow + verify GEMINI_API_KEY & PEXELS_API_KEY."
+        },
+        {
+          border: "#0a66c2",
+          title: "Ankit Kumar Jha (LinkedIn)",
+          pill: `${li.followersDisplay || "2,600*"} followers · ${li.postsDisplay || "12*"} posts`,
+          worked: "Consistent 2x daily Cyber & GRC Zapier Cloud cadence (11 AM & 9 PM IST).",
+          didnt: "LinkedIn API does not expose post impressions automatically.",
+          next: "Cross-post top-performing YouTube Cyber Shorts hooks."
+        },
+        {
+          border: "#d62976",
+          title: "Cyber Warrior India (IG + FB)",
+          pill: `${igCyber.followersDisplay || 0} IG · ${igCyber.postsDisplay || 0} IG posts · ${fbCyber.postsDisplay || 0} FB`,
+          worked: "Live Meta Graph API verified @cyberwarriorindia007 & linked Facebook Page Cyberwarriorindia007.",
+          didnt: "instagram-reels-automation/.env is missing local IG credentials and FB Page has 0 posts.",
+          next: "Copy working Meta token/IDs into instagram-reels-automation and enable FB cross-posting."
+        }
+      ];
+
+      document.getElementById("analytics-cards").innerHTML = cards.map(c => `
+        <div class="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between" style="border-left: 4px solid ${c.border};">
+            <div class="font-semibold text-sm text-slate-900">${c.title}</div>
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">${c.pill}</span>
+          </div>
+          <div class="p-4 space-y-2">
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div class="font-semibold text-emerald-700 mb-0.5">✓ What Worked</div><div class="text-slate-600">${c.worked}</div></div>
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div class="font-semibold text-rose-700 mb-0.5">✕ What Didn't Work</div><div class="text-slate-600">${c.didnt}</div></div>
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div class="font-semibold text-teal-800 mb-0.5">→ Next Suggested Actions</div><div class="text-slate-600">${c.next}</div></div>
+          </div>
+        </div>
+      `).join("");
+
+      // Render Top 3 Content Across Platforms
+      const t3 = data.top_3_by_platform || {};
+      const sections = [
+        { key: "youtube", label: "YouTube (Top 3)", color: "#e62117" },
+        { key: "instagram", label: "Instagram (Top 3)", color: "#d62976" },
+        { key: "linkedin", label: "LinkedIn (Latest / Note)", color: "#0a66c2" }
+      ];
+      document.getElementById("top3-grid").innerHTML = sections.map(sec => {
+        const items = t3[sec.key] || [];
+        const rowsHtml = items.length
+          ? items.map((it, idx) => `
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-medium text-slate-900 leading-snug">${idx + 1}. ${it.title} <span class="text-slate-600 font-normal">(${it.channel})</span></div>
+                <div class="flex items-center justify-between text-[11px] text-slate-600">
+                  <span class="font-semibold text-teal-800">${it.metricLabel || "—"}</span>
+                  <span>${it.date || ""}</span>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-500">No posts available yet.</div>`;
+        return `
+          <div class="rounded-lg border border-slate-200 p-3 space-y-2" style="border-top: 3px solid ${sec.color};">
+            <div class="font-semibold text-slate-900">${sec.label}</div>
+            <div class="space-y-1.5">${rowsHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      // Render Total Reach Summary
+      const tot = data.totals || {};
+      const totCards = [
+        { label: "Total Views (YT)", value: fmtK(tot.views || 0, (tot.views || 0).toLocaleString()), sub: `${(tot.views || 0).toLocaleString()} exact` },
+        { label: "Total Followers", value: fmtK(tot.followers || 0, (tot.followers || 0).toLocaleString()), sub: "Across 9 accounts" },
+        { label: "Total Posts", value: (tot.posts || 0).toLocaleString(), sub: "All platforms" },
+        { label: "Published Today", value: (tot.today || 0).toLocaleString(), sub: labels[0] || "Today" }
+      ];
+      document.getElementById("totals-grid").innerHTML = totCards.map(c => `
+        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div class="text-[11px] text-slate-600">${c.label}</div>
+          <div class="text-base font-bold text-slate-900 mt-0.5">${c.value}</div>
+          <div class="text-[10px] text-slate-500">${c.sub}</div>
+        </div>
+      `).join("");
+
+      // Render Automation Health Check
+      const checks = data.health_checks || [];
+      document.getElementById("health-grid").innerHTML = checks.map(h => {
+        const ok = h.status === "ok";
+        const badge = ok ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800";
+        const icon = ok ? "✓ OK" : "! Check";
+        return `
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-semibold text-slate-900">${h.label}</div>
+              <div class="text-[11px] text-slate-600 leading-snug mt-0.5">${h.detail}</div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${badge}">${icon}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.querySelectorAll(".plat-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activePlat = btn.dataset.plat;
+        document.querySelectorAll(".plat-btn").forEach(b => {
+          const active = b.dataset.plat === activePlat;
+          b.className = active
+            ? "plat-btn px-2.5 py-1 rounded border border-slate-300 bg-teal-800 text-white font-medium"
+            : "plat-btn px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700";
+        });
+        renderAll();
+      });
+    });
+
+    const tipBox = document.getElementById("dash-tooltip");
+    const tipTitle = document.getElementById("dash-tip-title");
+    const tipBody = document.getElementById("dash-tip-body");
+
+    document.addEventListener("mouseover", e => {
+      const cell = e.target.closest(".tip-cell");
+      if (!cell) return;
+      tipTitle.textContent = cell.dataset.tipTitle || "";
+      tipBody.textContent = cell.dataset.tipBody || "";
+      tipBox.classList.remove("hidden");
+    });
+
+    document.addEventListener("mousemove", e => {
+      if (tipBox.classList.contains("hidden")) return;
+      const pad = 14;
+      const x = Math.min(window.innerWidth - tipBox.offsetWidth - pad, e.clientX + 14);
+      const y = Math.min(window.innerHeight - tipBox.offsetHeight - pad, e.clientY + 14);
+      tipBox.style.left = `${Math.max(pad, x)}px`;
+      tipBox.style.top = `${Math.max(pad, y)}px`;
+    });
+
+    document.addEventListener("mouseout", e => {
+      const cell = e.target.closest(".tip-cell");
+      if (cell && !cell.contains(e.relatedTarget)) {
+        tipBox.classList.add("hidden");
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
